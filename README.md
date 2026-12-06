@@ -1,8 +1,10 @@
-# qwengine
+# qwengine (DGX Spark / GB10 Fork)
 
-A C++20 / CUDA inference engine for **Qwen4-35B-A3B** ([`satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated`](https://huggingface.co/satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated), built on Hessian-calibrated [`Integral-Inference/Qwen4-35B-A3B-NVFP4`](https://huggingface.co/Integral-Inference/Qwen4-35B-A3B-NVFP4); companion imatrix GGUFs at [`satellitedown/Qwen4-35B-A3B-Abliterated-GGUF`](https://huggingface.co/satellitedown/Qwen4-35B-A3B-Abliterated-GGUF)) on a single **NVIDIA Blackwell GPU** (`sm_120a`, >= 32 GB VRAM such as RTX 5090 or RTX PRO 6000) and system RAM.
+A thin **NVIDIA DGX Spark (`GB10 sm_121a`, `aarch64`, 128 GB unified memory)** fork of [`satellitedown/qwengine`](https://github.com/satellitedown/qwengine) — a C++20 / CUDA inference engine for **Qwen4-35B-A3B** ([`satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated`](https://huggingface.co/satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated), built on Hessian-calibrated [`Integral-Inference/Qwen4-35B-A3B-NVFP4`](https://huggingface.co/Integral-Inference/Qwen4-35B-A3B-NVFP4)).
 
-Loads Hugging Face safetensors checkpoints directly with zero offline pack conversion, keeps all 40 layers of NVFP4 routed experts + FP8-row dense weights + optional **DFlash2** block-diffusion drafter (or built-in MTP draft layer) in VRAM (~21 GiB), and automatically places the 19.07 GiB FP8-E4M3 per-layer n-gram embedding (PLE) table in **VRAM on 48–96+ GB GPUs** (or serves it via parallel multi-threaded `mmap` + non-blocking sequential background page-cache pre-warming on 32 GB GPUs).
+> **Upstream credit & sync policy:** All core engine architecture, CUDA kernels, DFlash2/MTP speculation, and recurrent-depth looping come from [`satellitedown/qwengine`](https://github.com/satellitedown/qwengine), which focuses on single RTX 5090 / RTX PRO 6000 (`sm_120a`, `x86_64`) setups. This fork stays thinly rebased on upstream `main` while maintaining first-class **DGX Spark (`GB10 sm_121a`, `aarch64`)** support, `aarch64` installer/CUDA-13.4 packaging, and GB10-tuned prefill (`QWENGINE_FP8_A8_MIN_TOKENS=256`).
+
+Loads Hugging Face safetensors checkpoints directly with zero offline pack conversion, keeps all 40 layers of NVFP4 routed experts + FP8-row dense weights + optional **DFlash2** block-diffusion drafter (or built-in MTP draft layer) in GPU memory (~21 GiB), and automatically loads the 19.07 GiB FP8-E4M3 per-layer n-gram embedding (PLE) table directly into **VRAM on DGX Spark (128 GB unified memory)** and 48–96+ GB GPUs (or serves it via parallel multi-threaded `mmap` + non-blocking sequential background page-cache pre-warming on 32 GB GPUs).
 
 ## Highlights
 
@@ -62,13 +64,15 @@ Measured on NVIDIA DGX Spark (GB10 `sm_121a`, `aarch64`, 128 GB LPDDR5X unified 
 - CUDA-graph step latency (`qwengine-profile`): **14.63 ms** (`T=1`), **18.15 ms** (`T=4 verify+DFlash2`), **20.78 ms** (`T=8 verify+DFlash2`).
 - Cold startup time: **3.4–3.7 s** (`21.19 GiB` GPU + `19.07 GiB` PLE; 128 GB unified RAM automatically places PLE in VRAM).
 
-## Quick Install (RTX 5090, Linux x86_64)
+## Quick Install (DGX Spark GB10 `aarch64` & RTX 5090 `x86_64`)
 
-No system CUDA toolkit or Python setup required — the installer pulls a private CUDA 13.4 toolkit via `uv`, builds `qwengine`, installs the P0 NVIDIA profile, and downloads & SHA-256-verifies `satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated` (`46.1 GB`):
+No system CUDA toolkit or Python setup required — the installer pulls a private CUDA 13.4 toolkit via `uv`, builds `qwengine` (`sm_121a` on DGX Spark or `sm_120a` on RTX 5090), installs the P0 NVIDIA profile, and downloads & SHA-256-verifies `satellitedown/Qwen4-35B-A3B-NVFP4-Abliterated` (`46.1 GB`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/satellitedown/qwengine/main/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/patp/qwengine/main/get.sh | bash
 ```
+
+> **DGX Spark prefill tip:** set `export QWENGINE_FP8_A8_MIN_TOKENS=256` in `~/.config/qwengine/env` for **+13.7% faster prefill** (~3,886 tok/s on GB10).
 
 In the menu:
 1. Choose **1** to install software, build `qwengine`, and download the model (set `QWENGINE_MODEL_DIR=/path/to/existing` beforehand to reuse an existing download).

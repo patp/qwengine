@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# One-line install:
-#   curl -fsSL https://raw.githubusercontent.com/satellitedown/qwengine/main/get.sh | bash
+# One-line install (DGX Spark GB10 fork of satellitedown/qwengine):
+#   curl -fsSL https://raw.githubusercontent.com/patp/qwengine/main/get.sh | bash
 # Clones qwengine to ~/qwengine (or $QWENGINE_DIR) and opens its interactive menu:
 # choose 1 to install, then 3 to start the server (or 5 to install ~/.local/bin/qwengine).
 # Everything happens inside main, which runs only once this whole file has been downloaded.
 set -euo pipefail
 
 main() {
-  local repo=https://github.com/satellitedown/qwengine.git
+  local repo="${QWENGINE_REPO:-https://github.com/patp/qwengine.git}"
   local dir="${QWENGINE_DIR:-$HOME/qwengine}"
 
   if [[ "$(uname -s)" != Linux || ( "$(uname -m)" != x86_64 && "$(uname -m)" != aarch64 ) ]]; then
@@ -20,7 +20,9 @@ main() {
   fi
 
   if [[ -e "$dir" ]]; then
-    if [[ "$(git -C "$dir" remote get-url origin 2>/dev/null)" != *satellitedown/qwengine* ]]; then
+    local existing_url
+    existing_url="$(git -C "$dir" remote get-url origin 2>/dev/null || true)"
+    if [[ "$existing_url" != *patp/qwengine* && "$existing_url" != *satellitedown/qwengine* ]]; then
       echo "$dir exists and is not qwengine. Choose another folder: curl ... | QWENGINE_DIR=/path/to/folder bash" >&2
       exit 1
     fi
